@@ -4,12 +4,13 @@ COMILELAG=-O3 -std=c++17
 DVAR=-DUSEROOT
 all:
 	g++ $(LIBS) $(CFLAGS) -c src/Event.cxx -I./include $(DVAR) $(COMILELAG) -o Obj/Event.o
+	g++ $(LIBS) $(CFLAGS) -c src/DpiSplineTables.cpp -I./include $(DVAR) $(COMILELAG) -o Obj/DpiSplineTables.o
 	g++ $(LIBS) $(CFLAGS) -c src/DPD.cxx -I./include $(DVAR) $(COMILELAG) -o Obj/DPD.o
 	g++ $(LIBS) $(CFLAGS) -c src/Amplitude.cxx -I./include $(DVAR) $(COMILELAG) -o Obj/Amplitude.o
 	g++ $(LIBS) $(CFLAGS) -c src/NLL_estimator.cxx -I./include $(DVAR) $(COMILELAG) -o Obj/NLL_estimator.o
 	g++ -c ./src/jsoncpp.cpp -o ./Obj/jsoncpp.o
 	g++ $(LIBS) $(CFLAGS) -c ./src/SampleMC.cxx -I./include $(DVAR) $(COMILELAG) -o Obj/SampleMC.o
-	g++ -w Obj/Event.o Obj/DPD.o Obj/Amplitude.o Obj/NLL_estimator.o ./Obj/jsoncpp.o Obj/SampleMC.o $(LIBS) $(CFLAGS) $(DVAR) $(COMILELAG) -o SampleMC.exe
+	g++ -w Obj/Event.o Obj/DpiSplineTables.o Obj/DPD.o Obj/Amplitude.o Obj/NLL_estimator.o ./Obj/jsoncpp.o Obj/SampleMC.o $(LIBS) $(CFLAGS) $(DVAR) $(COMILELAG) -o SampleMC.exe
 
 clean:
-	rm Obj/Event.o Obj/DPD.o Obj/Amplitude.o Obj/NLL_estimator.o ./Obj/jsoncpp.o Obj/SampleMC.o
+	rm -f Obj/Event.o Obj/DpiSplineTables.o Obj/DPD.o Obj/Amplitude.o Obj/NLL_estimator.o ./Obj/jsoncpp.o Obj/SampleMC.o

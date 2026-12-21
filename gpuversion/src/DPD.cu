@@ -2,6 +2,17 @@
 #include "../include/DPD.h"
 #include "../include/CGcoeff_HASH.h"
 
+// Sign of (-1)^k for integer k; avoids expensive double pow(-1,x).
+__device__ inline double int_pow_minus1(int k){ return (k & 1) ? -1.0 : 1.0; }
+
+// Factorials up to 20; larger arguments fall back to the loop below.
+__device__ const double factorial_table[21] = {
+    1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0, 40320.0, 362880.0,
+    3628800.0, 39916800.0, 479001600.0, 6227020800.0, 87178291200.0,
+    1307674368000.0, 20922789888000.0, 355687428096000.0,
+    6402373705728000.0, 121645100408832000.0, 2432902008176640000.0
+};
+
 //The weigner small D function
 //Cited from https://en.wikipedia.org/wiki/Wigner_D-matrix
 //In the form of $d^{j}_{m^\prime,m}(\beta)$
@@ -11,6 +22,7 @@ __device__ double DPD::factorial(int x){
         //printf("X is %d in factorial!\n",x);
         return 0.0;
     }
+    if(x<=20){ return factorial_table[x]; }
     double result = 1;
     for(int i=1;i<=x;i++){
         result = result*i;
@@ -35,7 +47,7 @@ __device__ double DPD::Wigner_smallD_Jle4(int J, int _M, int _Mp, double beta){
     }
     //d^j_{mp,m} = pow(-1,m-mp)*d^j_{m,mp}
     if(M<Mp){
-        factor = factor * powf(-1,(M-Mp)/2);
+        factor = factor * int_pow_minus1((M-Mp)/2);
         int temp = M;
         M = Mp;
         Mp = temp;
@@ -189,7 +201,7 @@ __device__ double DPD::Wigner_smallD(double j, double mp, double m, double beta)
 
     double sum = 0.0;
     for(double s=smin;s<=smax;s++){
-        double numerator = powf(-1,mp-m+s)*power_double_int(cos(0.5*beta),2*j+m-mp-2*s)*power_double_int(sin(0.5*beta),mp-m+2*s);
+        double numerator = int_pow_minus1((int)(mp-m+s))*power_double_int(cos(0.5*beta),2*j+m-mp-2*s)*power_double_int(sin(0.5*beta),mp-m+2*s);
         double denominator = factorial(j+m-s)*factorial(s)*factorial(mp-m+s)*factorial(j-mp-s);
         sum = sum + numerator/denominator;
     }
@@ -217,13 +229,13 @@ __device__ double DPD::CG_coeff_le224(double j1, double m1, double j2, double m2
 
     int myfactor = 1;
     if(_j1<_j2){
-        myfactor = myfactor*powf(-1,(_j1+_j2-_j3)/2);
+        myfactor = myfactor*int_pow_minus1((_j1+_j2-_j3)/2);
         int temp = _j1; _j1 =_j2; _j2 = temp;
         temp = _m1; _m1 = _m2; _m2 = temp;
     }
 
     if(_m1<0){
-        myfactor = myfactor*powf(-1,(_j1+_j2-_j3)/2);
+        myfactor = myfactor*int_pow_minus1((_j1+_j2-_j3)/2);
         _m1 = -_m1;
         _m2 = -_m2;
     }
@@ -254,7 +266,7 @@ __device__ double DPD::CG_coeff(double j1, double m1, double j2, double m2, doub
         double f5 = j3-j1-m2+k;
         double dom = factorial(k)*factorial(f1)*factorial(f2)*factorial(f3)*factorial(f4)*factorial(f5);
         if(dom==0) continue;
-        result = result + powf(-1,k) / dom;
+        result = result + int_pow_minus1(k) / dom;
     }
     
     return result*prefix1*prefix2;
@@ -306,17 +318,17 @@ __device__ DeviceComplex DPD::Helicity_HCcoupling(double J, double j1, double la
 //nu is the helicity of '0'
 //lam[3] is the helicity of i,j,k
 //spin[3] is the spin of i,j,k
-__device__ DeviceComplex DPD::Dalita_plot_function(double J, double s, double nu, double lam[3], double spin[3], Event* evt, int k, DecayChain* mychain){
+__device__ DeviceComplex DPD::Dalita_plot_function(double J, double s, double nu, double lam[3], double spin[3], Event* evt, int k, DecayChain* mychain, const ChainPrecomp& pre){
     double prefix = sqrt(2*J+1)*sqrt(2*s+1);
 
-    //All angles HERE are (theta)
-    double theta1_k = evt->alignment_angle_func(k);
-    double theta2_ij = evt->scatter_angle_func(k);
-    double mom1_k = evt->break_mom1_func(k);
-    double mom2_k = evt->break_mom2_func(k);
-    double xi1_k = evt->wrotation_angle_func(1,k);
-    double xi2_k = evt->wrotation_angle_func(2,k);
-    double xi3_k = evt->wrotation_angle_func(3,k);
+    //All angles HERE are (theta), precomputed once per event/chain
+    double theta1_k = pre.theta1_k;
+    double theta2_ij = pre.theta2_ij;
+    double mom1_k = pre.mom1_k;
+    double mom2_k = pre.mom2_k;
+    double xi1_k = pre.xi1_k;
+    double xi2_k = pre.xi2_k;
+    double xi3_k = pre.xi3_k;
 
     double spin_i(-1),spin_j(-1),spin_k(-1);
     if(k==1){spin_i = spin[1]; spin_j = spin[2]; spin_k = spin[0];}
@@ -335,12 +347,12 @@ __device__ DeviceComplex DPD::Dalita_plot_function(double J, double s, double nu
                     //First decay
                     double wigner_smallD1 = Wigner_smallD(J,nu,tau-lamp_k,theta1_k);
                     if(wigner_smallD1==0){continue;}
-                    DeviceComplex Helicity_coup1 = pow(-1,spin_k-lamp_k)*Helicity_HCcoupling(J,s,tau,spin_k,lamp_k,mom1_k,mychain,1);
+                    DeviceComplex Helicity_coup1 = int_pow_minus1((int)(spin_k-lamp_k))*Helicity_HCcoupling(J,s,tau,spin_k,lamp_k,mom1_k,mychain,1);
                     //The Breit-Wigner term is excluded
                     //Second decay
                     double wigner_smallD2 = Wigner_smallD(s,tau,lamp_i-lamp_j,theta2_ij);
                     if(wigner_smallD2==0){continue;}
-                    DeviceComplex Helicity_coup2 = pow(-1,spin_j-lamp_j)*Helicity_HCcoupling(s,spin_i,lamp_i,spin_j,lamp_j,mom2_k,mychain,2);
+                    DeviceComplex Helicity_coup2 = int_pow_minus1((int)(spin_j-lamp_j))*Helicity_HCcoupling(s,spin_i,lamp_i,spin_j,lamp_j,mom2_k,mychain,2);
                     //Wigner rotations
                     if(k==1){lamp_1 = lamp_k; lamp_2 = lamp_i; lamp_3 = lamp_j;}
                     if(k==2){lamp_1 = lamp_j; lamp_2 = lamp_k; lamp_3 = lamp_i;}
