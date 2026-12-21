@@ -31,7 +31,12 @@ void NLL_estimator::Load_file(int file_type, TString file_name, TString chain_na
         chain->SetBranchAddress(p4_dau2_name_sec,&p4_sec2);
     }
     double PDF_bg;
+    //cFit
     if(fit_type==1 && file_type!=1){
+        chain->SetBranchAddress(PDF_bg_name,&PDF_bg);
+    }
+    //nFit
+    if(fit_type==0 && file_type==1){
         chain->SetBranchAddress(PDF_bg_name,&PDF_bg);
     }
 
@@ -41,8 +46,11 @@ void NLL_estimator::Load_file(int file_type, TString file_name, TString chain_na
         chain->GetEntry(j);
 
         double bgweight = 1;
+        //cFit
         if(fit_type==1 && file_type!=1){bgweight = PDF_bg;}
         if(fit_type==1 && file_type==2){Normalization_factor_bg = Normalization_factor_bg + bgweight/Ntot;}
+        //nFit
+        if(fit_type==0 && file_type==1){bgweight = PDF_bg;}
 
         T4_1.SetPxPyPzE(p4_1[0],p4_1[1],p4_1[2],p4_1[3]);
         T4_2.SetPxPyPzE(p4_2[0],p4_2[1],p4_2[2],p4_2[3]);
@@ -368,8 +376,8 @@ double NLL_estimator::Cal_log_likelihood_nFit(){
 
     CalPDF(array_device_evt_bg,evt_bg,Amp2_bg);
     for(int i=0;i<evt_bg;i++){
-        double sum_weight = Amp2_bg[i]/Normalization_factor_sig;
-        lnL = lnL - log(sum_weight);
+        double sum_weight =  Amp2_bg[i]/Normalization_factor_sig;
+        lnL = lnL - array_evt_bg[i]._bgweight * log(sum_weight);
     }
 
     delete[] Amp2_mc;
@@ -438,7 +446,10 @@ void NLL_estimator::save_root(int file_type, TString file_name_out, TString file
         PDF_MC_tot = new double[evt_mc];
         CalPDF(array_device_evt_mc,evt_mc,PDF_MC_tot);
         for(int i=0;i<evt_mc;i++){norm_factor = norm_factor + PDF_MC_tot[i];}
-        norm_factor = (evt_dt-evt_bg)/norm_factor;
+        
+        double evt_bg_weighted = 0.;
+        for(int i=0;i<evt_bg;i++){evt_bg_weighted = evt_bg_weighted + array_evt_bg[i]._bgweight;}
+        norm_factor = (evt_dt-evt_bg_weighted)/norm_factor;
     }
 
     double ***PDF_MC_component;
@@ -476,6 +487,7 @@ void NLL_estimator::save_root(int file_type, TString file_name_out, TString file
     double m_second_cos_c2; double m_second_phi_c2;
     double m_second_cos_c3; double m_second_phi_c3;
 
+    double m_weight_bg;
     double m_weight_tot;
     const int max_nres = 20;
     double m_weight_component[max_nres][max_nres];
@@ -503,6 +515,9 @@ void NLL_estimator::save_root(int file_type, TString file_name_out, TString file
     my_tree->Branch("second_phi_c2",&m_second_phi_c2,"m_second_phi_c2/D");
     my_tree->Branch("second_cos_c3",&m_second_cos_c3,"m_second_cos_c3/D");
     my_tree->Branch("second_phi_c3",&m_second_phi_c3,"m_second_phi_c3/D");
+    if(file_type==1){
+        my_tree->Branch("weight_bg",&m_weight_bg,"m_weight_bg/D");
+    }
     if(file_type==2){
         my_tree->Branch("weight_tot",&m_weight_tot,"m_weight_tot/D");
         my_tree->Branch("weight_component", m_weight_component, Form("m_weight_component[%d][%d]/D",max_nres,max_nres));
@@ -638,6 +653,7 @@ void NLL_estimator::save_root(int file_type, TString file_name_out, TString file
                 m_second_cos_c3=cos_sec[2][0]; m_second_phi_c3=phi_sec[2][0];
             }
         }
+        if(file_type==1){m_weight_bg = arr_evt[evt_loop]._bgweight;}
         
         if(file_type==2){
             m_weight_tot = PDF_MC_tot[evt_loop]*norm_factor;

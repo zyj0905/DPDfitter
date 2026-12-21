@@ -173,25 +173,23 @@ class Dynamic{
             double M = sqrt(s);
             double m23 = sqrt(evt->sigma3_func());//for D* D, hence the order of particles should be D* D pi!
             double eps = 1E-8;
-
-            double m1 = md1;
+            //non negligible width of D1
+            DeviceComplex m1 = md1 - 0.5*DeviceComplex(0,1)*0.0313;
             double m2 = md;
             double m3 = mdstr;
             double mk = mpi;
 
-            double mu_12 = m1 * m2 / (m1 + m2);
+            DeviceComplex mu_12 = m1 * m2 / (m1 + m2);
             double mu_23 = m2 * m3 / (m2 + m3);
-
-            double b12 = m1 + m2 - M;
-            double c1 = 2 * mu_12 * b12;
+            DeviceComplex b12 = m1 + m2 - M;
+            DeviceComplex c1 = 2 * mu_12 * b12;
 
             double ek = (s - m23*m23 + mk*mk)/(2*M);
-            //double qk = sqrt( (s - (mk + m23)*(mk + m23)) * (s - (mk - m23)*(mk - m23)) )/(2*M);
             double qk = break_mom_abs(M,mk,m23);
             double c2 = 2*mu_23*(m2 + m3 + ek - M) + qk*qk * mu_23 / m3;
             double a = pow(mu_23*qk/m3,2);
 
-            double fac = mu_12*m3/(2*pi*qk) * 1.0/(8*md1*md*mdstr);
+            DeviceComplex fac = mu_12*m3/(2*pi*qk) * 1.0/(8*md1*md*mdstr);
             DeviceComplex arc1 = ( 0.5*(c2 - c1)/ (a*(c1 - DeviceComplex(0,1)*eps)).sqrt() ).atan();
             DeviceComplex arc2 = ( 0.5*(c2 - c1 - 2*a)/(a*(c2 - a - DeviceComplex(0,1)*eps)).sqrt() ).atan();
             DeviceComplex cal_I_nom = fac*(arc1 - arc2);

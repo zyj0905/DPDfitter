@@ -203,7 +203,10 @@ int main(int argc,char *argv[]){
         //=================================
         string fit_type_name = "nFit";
         if(root["set_fit_type"].isMember("fit_type")){fit_type_name = root["set_fit_type"]["fit_type"].asString();}
-        if(fit_type_name=="nFit"){mynll[idx_sample]->set_fit_type(0,"",1);}
+        if(fit_type_name=="nFit"){
+            string PDF_bg_name = root["set_fit_type"]["PDF_bg_name"].asString();
+            mynll[idx_sample]->set_fit_type(0,PDF_bg_name,1);
+        }
         if(fit_type_name=="cFit"){
             string PDF_bg_name = root["set_fit_type"]["PDF_bg"].asString();
             double bg_ratio = root["set_fit_type"]["bg_ratio"].asDouble();

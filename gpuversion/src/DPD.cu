@@ -267,7 +267,8 @@ __device__ double DPD::Blatt_Weisskopf_factor(double Q, int L){
     if(L==2){return sqrt(13.0/(Q*Q*Q*Q+3.0*Q0*Q0*Q*Q+9.0*Q0*Q0*Q0*Q0));}
     if(L==3){return sqrt(277.0/(power_double_int(Q,6)+6.0*power_double_int(Q,4)*power_double_int(Q0,2)+45.0*power_double_int(Q,2)*power_double_int(Q0,4)+225.0*power_double_int(Q0,6)));}
     if(L==4){return sqrt(12746.0/(power_double_int(Q,8)+10.0*power_double_int(Q,6)*power_double_int(Q0,2)+135.0*power_double_int(Q,4)*power_double_int(Q0,4)+1575.0*power_double_int(Q,2)*power_double_int(Q0,6)+11025.0*power_double_int(Q0,8)));}
-    if(L>4){printf("NO valid Blatt Weisskopf factor!\n");}
+    if(L==5){return sqrt(998881.0/(power_double_int(Q,10)+15.0*power_double_int(Q,8)*power_double_int(Q0,2)+315.0*power_double_int(Q,6)*power_double_int(Q0,4)+6300.0*power_double_int(Q,4)*power_double_int(Q0,6)+99225.0*power_double_int(Q,2)*power_double_int(Q0,8)+893025.0*power_double_int(Q0,10)));}
+    if(L>5){printf("NO valid Blatt Weisskopf factor!\n");}
     return 0.0;
 }
 
