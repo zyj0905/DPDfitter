@@ -2,6 +2,9 @@
 #include "../include/DPD.h"
 #include "../include/CGcoeff_HASH.h"
 
+// Sign of (-1)^k for integer k; avoids expensive pow(-1,x).
+static inline double int_pow_minus1(int k){ return (k & 1) ? -1.0 : 1.0; }
+
 //The weigner small D function
 //Cited from https://en.wikipedia.org/wiki/Wigner_D-matrix
 //In the form of $d^{j}_{m^\prime,m}(\beta)$
@@ -342,6 +345,54 @@ DeviceComplex DPD::Dalita_plot_function(double J, double s, double nu, double la
                     if(wigner_smallD2==0){continue;}
                     DeviceComplex Helicity_coup2 = pow(-1,spin_j-lamp_j)*Helicity_HCcoupling(s,spin_i,lamp_i,spin_j,lamp_j,mom2_k,mychain,2);
                     //Wigner rotations
+                    if(k==1){lamp_1 = lamp_k; lamp_2 = lamp_i; lamp_3 = lamp_j;}
+                    if(k==2){lamp_1 = lamp_j; lamp_2 = lamp_k; lamp_3 = lamp_i;}
+                    if(k==3){lamp_1 = lamp_i; lamp_2 = lamp_j; lamp_3 = lamp_k;}
+
+                    double rotation0 = Wigner_smallD(spin[0],lamp_1,lam[0],xi1_k);
+                    double rotation1 = Wigner_smallD(spin[1],lamp_2,lam[1],xi2_k);
+                    double rotation2 = Wigner_smallD(spin[2],lamp_3,lam[2],xi3_k);
+
+                    DeviceComplex rslt = wigner_smallD1*Helicity_coup1*wigner_smallD2*Helicity_coup2*rotation0*rotation1*rotation2;
+                    sum = rslt + sum;
+                }
+            }
+        }
+    }
+
+    return sum*prefix;
+}
+
+DeviceComplex DPD::Dalita_plot_function(double J, double s, double nu, double lam[3], double spin[3], Event* evt, int k, DecayChain* mychain, const ChainPrecomp& pre){
+    (void)evt;
+    double prefix = sqrt(2*J+1)*sqrt(2*s+1);
+
+    //All angles HERE are (theta), precomputed once per event/idx_isobar.
+    double theta1_k = pre.theta1_k;
+    double theta2_ij = pre.theta2_ij;
+    double mom1_k = pre.mom1_k;
+    double mom2_k = pre.mom2_k;
+    double xi1_k = pre.xi1_k;
+    double xi2_k = pre.xi2_k;
+    double xi3_k = pre.xi3_k;
+
+    double spin_i(-1),spin_j(-1),spin_k(-1);
+    if(k==1){spin_i = spin[1]; spin_j = spin[2]; spin_k = spin[0];}
+    if(k==2){spin_i = spin[2]; spin_j = spin[0]; spin_k = spin[1];}
+    if(k==3){spin_i = spin[0]; spin_j = spin[1]; spin_k = spin[2];}
+    double lamp_1(-1),lamp_2(-1),lamp_3(-1);
+
+    DeviceComplex sum = 0.0;
+    for(double tau=-s;tau<=+s;tau++){
+        for(double lamp_i = -spin_i; lamp_i<=spin_i; lamp_i++){
+            for(double lamp_j = -spin_j; lamp_j<=spin_j; lamp_j++){
+                for(double lamp_k = -spin_k; lamp_k<=spin_k; lamp_k++){
+                    double wigner_smallD1 = Wigner_smallD(J,nu,tau-lamp_k,theta1_k);
+                    if(wigner_smallD1==0){continue;}
+                    DeviceComplex Helicity_coup1 = int_pow_minus1((int)(spin_k-lamp_k))*Helicity_HCcoupling(J,s,tau,spin_k,lamp_k,mom1_k,mychain,1);
+                    double wigner_smallD2 = Wigner_smallD(s,tau,lamp_i-lamp_j,theta2_ij);
+                    if(wigner_smallD2==0){continue;}
+                    DeviceComplex Helicity_coup2 = int_pow_minus1((int)(spin_j-lamp_j))*Helicity_HCcoupling(s,spin_i,lamp_i,spin_j,lamp_j,mom2_k,mychain,2);
                     if(k==1){lamp_1 = lamp_k; lamp_2 = lamp_i; lamp_3 = lamp_j;}
                     if(k==2){lamp_1 = lamp_j; lamp_2 = lamp_k; lamp_3 = lamp_i;}
                     if(k==3){lamp_1 = lamp_i; lamp_2 = lamp_j; lamp_3 = lamp_k;}

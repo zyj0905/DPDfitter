@@ -405,6 +405,7 @@ void NLL_estimator::InitAmplitudeBuffers(){
 
     int N_pair = amp_obj->Get_total_LS_pairs();
     int nLam = amp_obj->nLam_used;
+    int nOuter = amp_obj->Get_nOuter();
     if(N_pair<=0){
         printf("Error: no LS pair in the amplitude\n");
         return;
@@ -413,10 +414,10 @@ void NLL_estimator::InitAmplitudeBuffers(){
     pair_coeff_host = new double[2*N_pair];
     CUDA_CHECK_ERROR(cudaMalloc(&pair_coeff_device, (size_t)N_pair*sizeof(DeviceComplex)));
 
-    //Layout: [LS pair][used Lam][event].
-    size_t size_dt = (size_t)evt_dt * N_pair * nLam * sizeof(DeviceComplex);
-    size_t size_bg = (size_t)evt_bg * N_pair * nLam * sizeof(DeviceComplex);
-    size_t size_mc = (size_t)evt_mc * N_pair * nLam * sizeof(DeviceComplex);
+    //Layout: [LS pair][outer helicity configuration][used Lam][event].
+    size_t size_dt = (size_t)evt_dt * N_pair * nOuter * nLam * sizeof(DeviceComplex);
+    size_t size_bg = (size_t)evt_bg * N_pair * nOuter * nLam * sizeof(DeviceComplex);
+    size_t size_mc = (size_t)evt_mc * N_pair * nOuter * nLam * sizeof(DeviceComplex);
     CUDA_CHECK_ERROR(cudaMalloc(&geom_dt_device, size_dt));
     CUDA_CHECK_ERROR(cudaMalloc(&geom_bg_device, size_bg));
     CUDA_CHECK_ERROR(cudaMalloc(&geom_mc_device, size_mc));
@@ -437,8 +438,8 @@ void NLL_estimator::InitAmplitudeBuffers(){
     CUDA_CHECK_ERROR(cudaDeviceSynchronize());
 
     Update_pair_coeff();
-    printf("Geometry tensor: N_pair=%d, Lam used=%d/%d, MC=%.1f MB, DATA=%.1f MB, BKG=%.1f MB\n",
-           N_pair, nLam, int(2*amp_obj->spin_mom+1),
+    printf("Geometry tensor: N_pair=%d, nOuter=%d, Lam used=%d/%d, MC=%.1f MB, DATA=%.1f MB, BKG=%.1f MB\n",
+           N_pair, nOuter, nLam, int(2*amp_obj->spin_mom+1),
            size_mc/1e6, size_dt/1e6, size_bg/1e6);
 }
 

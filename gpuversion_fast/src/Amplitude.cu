@@ -123,6 +123,12 @@ __device__ void Amplitude::PrecomputeGeometry(Event* evt, DeviceComplex* geom_ou
         }
     }
 
+    int nOuter = 1;
+    for(int i=0;i<3;i++){
+        if(idx_sec == i+1){ continue; }
+        nOuter *= int(2*spin_dau[i]+1);
+    }
+
     //The pair index must follow the same order as in Update_pair_coeff:
     //chain order, then LS1, then LS2.
     int pair = 0;
@@ -134,9 +140,8 @@ __device__ void Amplitude::PrecomputeGeometry(Event* evt, DeviceComplex* geom_ou
         int idx_isobar = array_chain[c].idx_isobar;
         for(int i1=0;i1<n1;i1++){
             for(int i2=0;i2<n2;i2++){
-                DeviceComplex out_lam[10];
-                for(int iUsed=0;iUsed<nLam_used;iUsed++){ out_lam[iUsed] = DeviceComplex(0.0,0.0); }
                 double lam[3] = {0.0,0.0,0.0};
+                int iOuter = 0;
                 for(double lam1=-spin_dau[0];lam1<=spin_dau[0];lam1++){
                     for(double lam2=-spin_dau[1];lam2<=spin_dau[1];lam2++){
                         for(double lam3=-spin_dau[2];lam3<=spin_dau[2];lam3++){
@@ -144,6 +149,9 @@ __device__ void Amplitude::PrecomputeGeometry(Event* evt, DeviceComplex* geom_ou
                             if(idx_sec==1 && lam1!=spin_dau[0]){continue;}
                             if(idx_sec==2 && lam2!=spin_dau[1]){continue;}
                             if(idx_sec==3 && lam3!=spin_dau[2]){continue;}
+
+                            DeviceComplex out_lam[10];
+                            for(int iUsed=0;iUsed<nLam_used;iUsed++){ out_lam[iUsed] = DeviceComplex(0.0,0.0); }
 
                             if(idx_sec==-1){
                                 DeviceComplex B[10];
@@ -165,12 +173,14 @@ __device__ void Amplitude::PrecomputeGeometry(Event* evt, DeviceComplex* geom_ou
                                     }
                                 }
                             }
+
+                            for(int iUsed=0;iUsed<nLam_used;iUsed++){
+                                int offset = ((pair*nOuter + iOuter)*nLam_used + iUsed);
+                                geom_out[(size_t)offset*nevent + event_idx] = out_lam[iUsed];
+                            }
+                            iOuter++;
                         }
                     }
-                }
-                for(int iUsed=0;iUsed<nLam_used;iUsed++){
-                    int offset = pair*nLam_used + iUsed;
-                    geom_out[(size_t)offset*nevent + event_idx] = out_lam[iUsed];
                 }
                 pair++;
             }
@@ -180,43 +190,57 @@ __device__ void Amplitude::PrecomputeGeometry(Event* evt, DeviceComplex* geom_ou
 
 __device__ double Amplitude::SumOverLam(Event* evt, const DeviceComplex* geom, const DeviceComplex* pair_coeff, int nevent, int event_idx){
     int nLam = int(2*spin_mom+1);
-    DeviceComplex A[10];
-    for(int iLam=0;iLam<nLam;iLam++){ A[iLam] = DeviceComplex(0.0,0.0); }
+    int nOuter = 1;
+    for(int i=0;i<3;i++){
+        if(idx_sec == i+1){ continue; }
+        nOuter *= int(2*spin_dau[i]+1);
+    }
 
-    int pair = 0;
+    //Every chain has one lineshape for this event, independent of the
+    //helicity configuration and of the LS pair.
+    DeviceComplex lineshape[20];
     for(int c=0;c<nchain;c++){
-        int n1 = array_chain[c].N1_LS;
-        int n2 = array_chain[c].N2_LS;
-        if(n1==0 || n2==0){ continue; }
-
-        //Every chain has one lineshape for this event.
         int idx_isobar = array_chain[c].idx_isobar;
         double sqrt_s(0.0);
         if(idx_isobar==1){sqrt_s = sqrt(evt->_sigma1);}
         if(idx_isobar==2){sqrt_s = sqrt(evt->_sigma2);}
         if(idx_isobar==3){sqrt_s = sqrt(evt->sigma3_func());}
-        DeviceComplex lineshape = array_chain[c].intermediate.dynamic.eval(sqrt_s,evt,idx_isobar);
-
-        for(int i1=0;i1<n1;i1++){
-            for(int i2=0;i2<n2;i2++){
-                DeviceComplex fc = lineshape*pair_coeff[pair];
-                for(int iUsed=0;iUsed<nLam_used;iUsed++){
-                    int iLam = lam_used[iUsed];
-                    int offset = pair*nLam_used + iUsed;
-                    A[iLam] = A[iLam] + fc*geom[(size_t)offset*nevent + event_idx];
-                }
-                pair++;
-            }
-        }
+        lineshape[c] = array_chain[c].intermediate.dynamic.eval(sqrt_s,evt,idx_isobar);
     }
 
     DeviceComplex Lam_sum(0.0);
-    for(int iLam=0;iLam<nLam;iLam++){
-        for(int iLamp=0;iLamp<nLam;iLamp++){
-            double sdm = Spin_Density_Matrix[iLam*nLam+iLamp];
-            if(sdm==0){continue;}
-            if(iLam==iLamp){Lam_sum = Lam_sum + A[iLam].rho2()*sdm;}
-            else{Lam_sum = Lam_sum + (A[iLam]*A[iLamp].conjugate())*sdm;}
+    for(int iOuter=0;iOuter<nOuter;iOuter++){
+        DeviceComplex A[10];
+        for(int iLam=0;iLam<nLam;iLam++){ A[iLam] = DeviceComplex(0.0,0.0); }
+
+        int pair = 0;
+        for(int c=0;c<nchain;c++){
+            int n1 = array_chain[c].N1_LS;
+            int n2 = array_chain[c].N2_LS;
+            if(n1==0 || n2==0){ continue; }
+
+            for(int i1=0;i1<n1;i1++){
+                for(int i2=0;i2<n2;i2++){
+                    DeviceComplex fc = lineshape[c]*pair_coeff[pair];
+                    for(int iUsed=0;iUsed<nLam_used;iUsed++){
+                        int iLam = lam_used[iUsed];
+                        int offset = ((pair*nOuter + iOuter)*nLam_used + iUsed);
+                        A[iLam] = A[iLam] + fc*geom[(size_t)offset*nevent + event_idx];
+                    }
+                    pair++;
+                }
+            }
+        }
+
+        //Different outer final-state helicity configurations are orthogonal:
+        //apply the SDM to this configuration before adding the next one.
+        for(int iLam=0;iLam<nLam;iLam++){
+            for(int iLamp=0;iLamp<nLam;iLamp++){
+                double sdm = Spin_Density_Matrix[iLam*nLam+iLamp];
+                if(sdm==0){continue;}
+                if(iLam==iLamp){Lam_sum = Lam_sum + A[iLam].rho2()*sdm;}
+                else{Lam_sum = Lam_sum + (A[iLam]*A[iLamp].conjugate())*sdm;}
+            }
         }
     }
     return Lam_sum.real;

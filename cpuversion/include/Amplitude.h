@@ -50,7 +50,10 @@ class Amplitude{
         DeviceComplex SumOverNu(Event* evt, double Lamb, double lam[3]);
         DeviceComplex SumOverlam(Event* evt, double Lamb, double Lambp);
         DeviceComplex SumSecondary(Event* evt, double Lamb, double lam[3]);
+        void SumDecayChainAllNu(Event* evt, double lam[3], const ChainPrecomp* pre, DeviceComplex* B, int nNu);
         double SumOverLam(Event* evt);
+        void SumOverLamAll(Event* evt, double& total, double comp[20][20]);
+        double SumOverLamLegacy(Event* evt);
 
 };
 #endif //AMPLITUDE_H

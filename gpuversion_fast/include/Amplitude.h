@@ -68,6 +68,18 @@ class Amplitude{
             return sum;
         }
 
+        //Number of outer final-state helicity configurations.  A daughter
+        //with a secondary decay is handled inside the secondary amplitude, so
+        //its outer placeholder helicity is not counted here.
+        int Get_nOuter(){
+            int n = 1;
+            for(int i=0;i<3;i++){
+                if(idx_sec == i+1){ continue; }
+                n *= int(2*spin_dau[i]+1);
+            }
+            return n;
+        }
+
         //Number of (LS1,LS2) term pairs of all decay chains. The geometry
         //tensor has one element per pair.
         int Get_total_LS_pairs(){
@@ -83,7 +95,7 @@ class Amplitude{
         __device__ DeviceComplex Amp_Secondary_Decay(Event* evt, double lam, int type);
 
         //Fill the geometry tensor of one event. The layout is
-        //[LS pair][used Lam][event].
+        //[LS pair][outer helicity configuration][used Lam][event].
         __device__ void PrecomputeGeometry(Event* evt, DeviceComplex* geom_out, int nevent, int event_idx);
 
         //Evaluate the amplitude squared of one event using the precomputed

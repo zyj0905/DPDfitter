@@ -146,7 +146,8 @@ class NLL_estimator: public TObject
         //1. InitAmplitudeBuffers builds the geometry tensor once.
         //2. Update_Paras refreshes the LS pair coefficients.
         //3. Cal_log_likelihood evaluates the amplitude and reductions on the GPU.
-        //Geometry tensor of MC/DATA/BKG, layout [LS pair][used Lam][event].
+        //Geometry tensor of MC/DATA/BKG, layout
+        //[LS pair][outer helicity configuration][used Lam][event].
         DeviceComplex* geom_dt_device;
         DeviceComplex* geom_bg_device;
         DeviceComplex* geom_mc_device;

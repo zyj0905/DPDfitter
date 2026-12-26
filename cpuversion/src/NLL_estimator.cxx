@@ -262,6 +262,21 @@ void NLL_estimator::CalPDF(Event* evt_arr, int num_evt, double* amp2){
     }
 }
 
+void NLL_estimator::CalPDFAllComponents(Event* evt_arr, int num_evt, double* PDF_tot, double*** PDF_component){
+    int nchain = amp_obj->nchain;
+    double comp[20][20];
+    for(int idx_evt=0; idx_evt<num_evt;idx_evt++){
+        double total = 0.0;
+        amp_obj->SumOverLamAll(&evt_arr[idx_evt], total, comp);
+        PDF_tot[idx_evt] = total;
+        for(int idx_ch1=0;idx_ch1<nchain;idx_ch1++){
+            for(int idx_ch2=idx_ch1;idx_ch2<nchain;idx_ch2++){
+                PDF_component[idx_ch1][idx_ch2][idx_evt] = comp[idx_ch1][idx_ch2];
+            }
+        }
+    }
+}
+
 void NLL_estimator::CalPDFComponent(int idx_ch1, int idx_ch2, Event* evt_arr, int num_evt, double *PDF){
 
     int n_Cpar1 = amp_obj->Get_total_LS1coeff_par();
@@ -350,33 +365,32 @@ void NLL_estimator::save_root(int file_type, TString file_name_out, int save_com
     if(file_type==2){my_tree = new TTree("MC","MC");}
     if(file_type==3){my_tree = new TTree("MCT","MCT");}
 
-    double *PDF_MC_tot; double norm_factor(0.);
+    double *PDF_MC_tot = nullptr; double norm_factor(0.);
+    double ***PDF_MC_component = nullptr;
 
     if(file_type==2||file_type==3){
-        if(file_type==2){PDF_MC_tot = new double[evt_mc]; CalPDF(array_evt_mc,evt_mc,PDF_MC_tot);}
-        if(file_type==3){PDF_MC_tot = new double[evt_mcT]; CalPDF(array_evt_mcT,evt_mcT,PDF_MC_tot);}
-        norm_factor = 1.0;
-    }
-
-    double ***PDF_MC_component;
-    if((file_type==2||file_type==3) && save_component==1){
         int nchain = amp_obj->nchain;
-        //create the PDF matrix
-        PDF_MC_component = new double**[nchain];
-        for(int idx_ch1=0;idx_ch1<nchain;idx_ch1++){
-            PDF_MC_component[idx_ch1] = new double*[nchain];
-            for(int idx_ch2=idx_ch1;idx_ch2<nchain;idx_ch2++){
-                std::cout<<"NOW is save component: "<<idx_ch1<<" "<<idx_ch2<<endl;
-                if(file_type==2){
-                    PDF_MC_component[idx_ch1][idx_ch2] = new double[evt_mc];
-                    CalPDFComponent(idx_ch1,idx_ch2,array_evt_mc,evt_mc,PDF_MC_component[idx_ch1][idx_ch2]);
-                }
-                if(file_type==3){
-                    PDF_MC_component[idx_ch1][idx_ch2] = new double[evt_mcT];
-                    CalPDFComponent(idx_ch1,idx_ch2,array_evt_mcT,evt_mcT,PDF_MC_component[idx_ch1][idx_ch2]);
+        int nevt = (file_type==2 ? evt_mc : evt_mcT);
+        Event* arr = (file_type==2 ? array_evt_mc : array_evt_mcT);
+        PDF_MC_tot = new double[nevt];
+
+        if(save_component==1){
+            //Allocate the upper-triangular component matrix and evaluate
+            //all chain-pair components together with the total weight.
+            PDF_MC_component = new double**[nchain];
+            for(int idx_ch1=0;idx_ch1<nchain;idx_ch1++){
+                PDF_MC_component[idx_ch1] = new double*[nchain];
+                for(int idx_ch2=idx_ch1;idx_ch2<nchain;idx_ch2++){
+                    PDF_MC_component[idx_ch1][idx_ch2] = new double[nevt];
                 }
             }
+            std::cout<<"NOW is saving all components in one pass"<<endl;
+            CalPDFAllComponents(arr,nevt,PDF_MC_tot,PDF_MC_component);
         }
+        else{
+            CalPDF(arr,nevt,PDF_MC_tot);
+        }
+        norm_factor = 1.0;
     }
 
     double m_M23; double m_M13; double m_M12;
@@ -566,15 +580,16 @@ void NLL_estimator::save_root(int file_type, TString file_name_out, int save_com
         my_tree->Fill();
     }
 
+    if(PDF_MC_tot != nullptr){ delete[] PDF_MC_tot; }
     if((file_type==2||file_type==3) && save_component==1){
-        delete PDF_MC_tot;
         int nchain = amp_obj->nchain;
         for(int idx_ch1=0;idx_ch1<nchain;idx_ch1++){
             for(int idx_ch2=idx_ch1;idx_ch2<nchain;idx_ch2++){
-                delete PDF_MC_component[idx_ch1][idx_ch2];
+                delete[] PDF_MC_component[idx_ch1][idx_ch2];
             }
-            delete PDF_MC_component[idx_ch1];
+            delete[] PDF_MC_component[idx_ch1];
         }
+        delete[] PDF_MC_component;
     }
 
     file->Write();

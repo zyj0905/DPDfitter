@@ -39,6 +39,7 @@ class NLL_estimator: public TObject
 
         void Load_file(int file_type, TString file_name, TString chain_name, TString p4_1_name, TString p4_2_name, TString p4_3_name);
         void CalPDF(Event* evt_arr, int num_evt, double* amp2);
+        void CalPDFAllComponents(Event* evt_arr, int num_evt, double* PDF_tot, double*** PDF_component);
         void CalPDFComponent(int idx_ch1, int idx_ch2, Event* evt_arr, int num_evt, double *PDF);
         void Update_Paras();
         void Clear_LScoeff();
